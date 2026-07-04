@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FocusTube</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --border: #252525;
+    --text: #e8e8e8;
+    --muted: #555;
+    --accent: #ff4444;
+    --accent-dim: rgba(255,68,68,0.12);
+    --green: #3ddc84;
+    --green-dim: rgba(61,220,132,0.1);
+    --radius: 10px;
+    --tw: 42px; --th: 24px;
+  }
+
+  body {
+    width: 320px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  .header {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; }
+  .logo-icon {
+    width: 26px; height: 26px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+  .logo-name { font-size: 14px; font-weight: 600; color: #fff; }
+  .logo-name span { color: var(--accent); }
+
+  /* Status badge */
+  .status {
+    font-size: 10px; padding: 2px 8px;
+    border-radius: 20px; font-weight: 500;
+  }
+  .status.on  { background: var(--green-dim); color: var(--green); }
+  .status.off { background: #1e1e1e; color: var(--muted); }
+
+  /* Master button strip */
+  .master-strip {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  .master-btn {
+    flex: 1;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .master-btn:active { transform: scale(0.97); }
+  .master-btn.btn-on  { background: var(--accent); color: #fff; }
+  .master-btn.btn-off { background: var(--green); color: #000; }
+
+  /* Section */
+  .section { padding: 10px 16px 2px; }
+  .section-title {
+    font-size: 9.5px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 4px;
+  }
+
+  /* Toggle row */
+  .toggle-row {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 7px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.2s;
+    margin-bottom: 1px;
+    user-select: none;
+  }
+  .toggle-row:hover { background: var(--surface); }
+  .toggle-row.active { background: var(--accent-dim); }
+  .toggle-row.active .row-label { color: #fff; }
+  .toggle-row.dimmed { opacity: 0.35; pointer-events: none; }
+
+  .row-left { display: flex; align-items: center; gap: 9px; }
+  .row-icon { font-size: 14px; width: 18px; text-align: center; opacity: 0.65; }
+  .toggle-row.active .row-icon { opacity: 1; }
+  .row-label { font-size: 12.5px; color: #bbb; }
+
+  /* Toggle switch */
+  .toggle { position: relative; width: var(--tw); height: var(--th); flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: #2a2a2a; border-radius: 100px;
+    transition: background 0.2s; cursor: pointer;
+  }
+  .slider::before {
+    content: ''; position: absolute;
+    width: 18px; height: 18px; left: 3px; top: 3px;
+    background: #555; border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+  input:checked + .slider { background: rgba(255,68,68,0.25); }
+  input:checked + .slider::before { background: var(--accent); transform: translateX(18px); }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 6px 16px; }
+
+  /* Footer */
+  .footer {
+    padding: 8px 16px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .footer-text { font-size: 10px; color: var(--muted); }
+  .reset-btn {
+    font-size: 10.5px; color: var(--muted);
+    background: none; border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 10px;
+    cursor: pointer; font-family: inherit;
+    transition: all 0.15s;
+  }
+  .reset-btn:hover { color: var(--text); border-color: #444; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">▶</div>
+    <div class="logo-name">Focus<span>Tube</span></div>
+  </div>
+  <span id="globalStatus" class="status on">Active</span>
+</div>
+
+<!-- Master on/off -->
+<div class="master-strip">
+  <button id="masterBtn" class="master-btn btn-on">Turn Off</button>
+</div>
+
+<div class="section">
+  <div class="section-title">Feed &amp; Discovery</div>
+
+  <label class="toggle-row" data-key="homeFeed">
+    <div class="row-left"><span class="row-icon">🏠</span><span class="row-label">Home Feed</span></div>
+    <div class="toggle"><input type="checkbox" id="homeFeed"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="shorts">
+    <div class="row-left"><span class="row-icon">⚡</span><span class="row-label">Shorts</span></div>
+    <div class="toggle"><input type="checkbox" id="shorts"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="trending">
+    <div class="row-left"><span class="row-icon">🔥</span><span class="row-label">Trending</span></div>
+    <div class="toggle"><input type="checkbox" id="trending"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="exploreMenu">
+    <div class="row-left"><span class="row-icon">🗺️</span><span class="row-label">Explore Menu</span></div>
+    <div class="toggle"><input type="checkbox" id="exploreMenu"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="live">
+    <div class="row-left"><span class="row-icon">🔴</span><span class="row-label">Live Streams</span></div>
+    <div class="toggle"><input type="checkbox" id="live"><span class="slider"></span></div>
+  </label>
+</div>
+
+<div class="divider"></div>
+
+<div class="section">
+  <div class="section-title">While Watching</div>
+
+  <label class="toggle-row" data-key="recommendations">
+    <div class="row-left"><span class="row-icon">📋</span><span class="row-label">Sidebar Recommendations</span></div>
+    <div class="toggle"><input type="checkbox" id="recommendations"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="comments">
+    <div class="row-left"><span class="row-icon">💬</span><span class="row-label">Comments</span></div>
+    <div class="toggle"><input type="checkbox" id="comments"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="endScreens">
+    <div class="row-left"><span class="row-icon">🎬</span><span class="row-label">End Screens</span></div>
+    <div class="toggle"><input type="checkbox" id="endScreens"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="cards">
+    <div class="row-left"><span class="row-icon">🃏</span><span class="row-label">Cards &amp; Info Panels</span></div>
+    <div class="toggle"><input type="checkbox" id="cards"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="disableAutoplay">
+    <div class="row-left"><span class="row-icon">⏸️</span><span class="row-label">Disable Autoplay</span></div>
+    <div class="toggle"><input type="checkbox" id="disableAutoplay"><span class="slider"></span></div>
+  </label>
+</div>
+
+<div class="divider"></div>
+
+<div class="section">
+  <div class="section-title">Other</div>
+
+  <label class="toggle-row" data-key="notifications">
+    <div class="row-left"><span class="row-icon">🔔</span><span class="row-label">Notification Bell</span></div>
+    <div class="toggle"><input type="checkbox" id="notifications"><span class="slider"></span></div>
+  </label>
+
+  <label class="toggle-row" data-key="searchSuggestions">
+    <div class="row-left"><span class="row-icon">🔍</span><span class="row-label">Search Suggestions</span></div>
+    <div class="toggle"><input type="checkbox" id="searchSuggestions"><span class="slider"></span></div>
+  </label>
+</div>
+
+<div class="footer">
+  <span class="footer-text">FocusTube v1.1</span>
+  <button class="reset-btn" id="resetBtn">Reset defaults</button>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
