@@ -1,19 +1,20 @@
 // FocusTube – content.js v3.0
 //
 // Architecture:
-//   • Home feed  → JavaScript polling (because page-subtype="home" is set async by YT's JS)
-//   • Everything else → CSS class toggling on <html> (instant, no timing issues)
-//   • Real-time updates → chrome.storage.onChanged (no message passing needed)
+//   • Everything → CSS class toggling on <html> (instant, no timing issues)
+//   • Page-type detection → from URL path (ft-page-home, ft-page-watch, etc.)
+//   • Real-time updates → chrome.storage.onChanged
+//   • Simplicity → No JavaScript element hiding, CSS rules handle it all
 
 const DEFAULTS = {
   paused:            false,
-  homeFeed:          true,
-  shorts:            true,
-  recommendations:   true,
-  comments:          true,
-  trending:          true,
-  endScreens:        true,
-  cards:             true,
+  homeFeed:          false,
+  shorts:            false,
+  recommendations:   false,
+  comments:          false,
+  trending:          false,
+  endScreens:        false,
+  cards:             false,
   notifications:     false,
   searchSuggestions: false,
   exploreMenu:       false,
@@ -22,11 +23,16 @@ const DEFAULTS = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CSS — everything EXCEPT homeFeed (that's handled by JS below)
+// CSS — all hiding is handled by CSS class toggling on <html>
 // All rules are gated on ft-hide-* classes we set on <html>
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CSS = `
+/* Home feed blocking - ONLY on home page */
+html.ft-page-home.ft-hide-homeFeed ytd-browse[page-subtype='home'],
+html.ft-page-home.ft-hide-homeFeed ytd-rich-grid-renderer
+{ display: none !important; }
+
 /* Shorts — shelf containers */
 html.ft-hide-shorts ytd-rich-shelf-renderer[is-shorts],
 html.ft-hide-shorts ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
@@ -100,7 +106,6 @@ html.ft-hide-disableAutoplay .ytp-autonav-toggle-button-container
 
 let S = { ...DEFAULTS }; // current settings
 const html = document.documentElement;
-let homeFeedTimer = null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CSS injection — once, never re-injected (toggling is done via classes)
@@ -128,56 +133,10 @@ function setPageClass() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Home feed — JavaScript approach because page-subtype is async
-//
-// Strategy: poll for ytd-browse[page-subtype="home"] up to 3s.
-// Hide/show the element itself (not a child) — same as uBlock Origin.
-// ytd-browse is safe to hide entirely: header + sidebar are siblings, not children.
+// Home feed — CSS-only approach (no JavaScript manipulation)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function applyHomeFeed() {
-  clearTimeout(homeFeedTimer);
-
-  // Only relevant on home page
-  if (location.pathname !== '/') return;
-
-  const shouldHide = !S.paused && S.homeFeed;
-  let attempts = 0;
-
-  const tryApply = () => {
-    // Try attribute selector first
-    let browse = document.querySelector("ytd-browse[page-subtype='home']");
-
-    // Fallback during initial load: find any ytd-browse on '/' that has no
-    // conflicting page-subtype (subscriptions, trending etc.)
-    if (!browse) {
-      const all = document.querySelectorAll('ytd-browse');
-      for (const b of all) {
-        const sub = b.getAttribute('page-subtype');
-        if (!sub || sub === 'home') { browse = b; break; }
-      }
-    }
-
-    if (browse) {
-      browse.style.setProperty('display', shouldHide ? 'none' : '', 'important');
-      return; // done
-    }
-
-    // Not found yet — retry up to 3 seconds
-    if (++attempts < 30) {
-      homeFeedTimer = setTimeout(tryApply, 100);
-    }
-  };
-
-  tryApply();
-}
-
-function resetHomeFeed() {
-  // Unhide any browse element we may have hidden
-  document.querySelectorAll('ytd-browse').forEach(b => {
-    b.style.removeProperty('display');
-  });
-}
+// No JS needed for home feed - CSS handles it with page-scoped selector
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Apply all settings
@@ -187,17 +146,11 @@ function applyAll(settings) {
   S = { ...DEFAULTS, ...settings };
   const paused = S.paused;
 
-  // CSS feature classes
+  // CSS feature classes - simple toggle based on setting and pause state
   for (const key of Object.keys(DEFAULTS)) {
     if (key === 'paused') continue;
+    // Add class to hide content if: NOT paused AND setting is enabled
     html.classList.toggle(`ft-hide-${key}`, !paused && !!S[key]);
-  }
-
-  // Home feed via JS
-  if (!paused && S.homeFeed) {
-    applyHomeFeed();
-  } else {
-    resetHomeFeed();
   }
 
   // Autoplay button click
@@ -235,7 +188,6 @@ let lastPath = location.pathname;
 
 function onNav() {
   setPageClass();
-  applyHomeFeed(); // re-poll on every navigation
 }
 
 const _push = history.pushState.bind(history);
@@ -260,7 +212,7 @@ const mo = new MutationObserver(() => {
   clearTimeout(moTimer);
   moTimer = setTimeout(() => {
     moLocked = true;
-    if (location.pathname === '/' && !S.paused && S.homeFeed) applyHomeFeed();
+    // CSS handles all hiding now, no JS manipulation needed
     moLocked = false;
   }, 200);
 });
